@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>FIFA Save — Alexis (Minimal & Seguro)</title>
+  <meta name="description" content="Versión local, minimalista y sin envío de datos a terceros." />
+  <style>
+    :root{
+      --bg: #f7f7f8;
+      --card: #ffffff;
+      --muted: #6b7280;
+      --accent: #2563eb;
+      --text: #0f172a;
+      --radius: 12px;
+      --shadow: 0 8px 24px rgba(15,23,42,0.06);
+    }
+    html,body{height:100%;margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,'Helvetica Neue',Arial;color:var(--text);background:var(--bg);}
+    .wrap{min-height:100%;display:flex;align-items:center;justify-content:center;padding:28px}
+    .card{width:100%;max-width:420px;background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:22px}
+    h1{font-size:18px;margin:0 0 12px}
+    p.lead{margin:0 0 18px;color:var(--muted);font-size:14px}
+    label{display:block;font-size:13px;color:var(--muted);margin-top:10px}
+    input{width:100%;padding:10px 12px;margin-top:6px;border:1px solid #e6e9ef;border-radius:8px;font-size:15px}
+    button{margin-top:14px;width:100%;padding:10px 12px;border-radius:10px;border:none;font-weight:600;background:var(--accent);color:#fff;cursor:pointer}
+    button.secondary{background:transparent;color:var(--accent);border:1px solid rgba(37,99,235,0.12)}
+    .note{font-size:13px;color:var(--muted);margin-top:12px}
+    .small{font-size:12px;color:#9aa0ad;margin-top:8px}
+    .hidden{display:none}
+    .row{display:flex;gap:8px}
+    .col{flex:1}
+    footer{margin-top:12px;font-size:12px;color:var(--muted);text-align:center}
+    input:focus, button:focus{outline:3px solid rgba(37,99,235,0.12);outline-offset:2px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card" id="authCard">
+      <h1>FIFA Save — Alexis</h1>
+      <p class="lead">Versión local y minimalista. No envía datos a servidores externos. Guarda localmente y descarga los archivos.</p>
+
+      <div id="loginSection">
+        <label for="user">Usuario</label>
+        <input id="user" placeholder="Tu usuario (ej. alexis)" autocomplete="username" />
+        <label for="pass">Contraseña</label>
+        <input id="pass" type="password" placeholder="Contraseña" autocomplete="current-password" />
+        <button id="loginBtn">Iniciar sesión</button>
+        <div class="small">Usa una contraseña única. Esta página no la envía, pero el hash está en el archivo. Cámbialo antes de publicar.</div>
+      </div>
+
+      <div id="downloadSection" class="hidden">
+        <p id="welcomeMsg"></p>
+        <div class="row">
+          <button id="downloadSaveBtn" class="col">Descargar Save.lua</button>
+          <button id="downloadCreditsBtn" class="col secondary">Descargar CreditsHub.lua</button>
+        </div>
+        <button id="logoutBtn" class="secondary">Cerrar sesión</button>
+        <p class="note">Archivos generados localmente. No se almacenan ni envían a terceros.</p>
+      </div>
+
+      <div id="error" class="hidden" role="alert" style="margin-top:12px;color:#c2410c"></div>
+
+      <footer>Hecho para <strong>Alexis</strong>.</footer>
+    </div>
+  </div>
+
+  <script>
+    const PASSWORD_HASH_HEX = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+
+    let saveCode = "v1|complete|TeamID1|Date02/01/25|MatchupCount20|Fixtures|Results|Sheetsnone|Goalsnone|Injuriesnone|Suspensionsnone|Teams|MatchDates|Funds0|Transfersnone";
+
+    async function sha256Hex(str) {
+      const enc = new TextEncoder();
+      const data = enc.encode(str);
+      const hash = await crypto.subtle.digest('SHA-256', data);
+      const bytes = new Uint8Array(hash);
+      return Array.from(bytes).map(b => b.toString(16).padStart(2,'0')).join('');
+    }
+
+    const loginBtn = document.getElementById('loginBtn');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const downloadSaveBtn = document.getElementById('downloadSaveBtn');
+    const downloadCreditsBtn = document.getElementById('downloadCreditsBtn');
+    const userInput = document.getElementById('user');
+    const passInput = document.getElementById('pass');
+    const loginSection = document.getElementById('loginSection');
+    const downloadSection = document.getElementById('downloadSection');
+    const welcomeMsg = document.getElementById('welcomeMsg');
+    const errorDiv = document.getElementById('error');
+
+    function showError(msg){ errorDiv.textContent = msg; errorDiv.classList.remove('hidden'); }
+    function hideError(){ errorDiv.textContent = ''; errorDiv.classList.add('hidden'); }
+
+    const sessionUser = sessionStorage.getItem('fifa_user');
+    if(sessionUser){
+      setLoggedInUI(sessionUser);
+    }
+
+    loginBtn.addEventListener('click', async () => {
+      hideError();
+      const user = (userInput.value || '').trim();
+      const pass = (passInput.value || '').trim();
+      if(!user || !pass){ showError('Usuario y contraseña requeridos'); return; }
+      const ph = await sha256Hex(pass);
+      if(ph === PASSWORD_HASH_HEX){
+        sessionStorage.setItem('fifa_user', user);
+        setLoggedInUI(user);
+      } else {
+        showError('Credenciales incorrectas');
+      }
+    });
+
+    logoutBtn.addEventListener('click', () => {
+      sessionStorage.removeItem('fifa_user');
+      loginSection.classList.remove('hidden');
+      downloadSection.classList.add('hidden');
+      userInput.value = '';
+      passInput.value = '';
+      hideError();
+    });
+
+    function setLoggedInUI(user){
+      loginSection.classList.add('hidden');
+      downloadSection.classList.remove('hidden');
+      welcomeMsg.textContent = `Hola ${user} — listo para descargar.`;
+      hideError();
+    }
+
+    function generateLua(saveCodeStr){
+      const content = `-- DAVUNPES SAVE (local)\nlocal save_code = [[${saveCodeStr}]]\nreturn { rawSaveCode = save_code }\n`;
+      return content;
+    }
+
+    function generateCreditsHub(emailPlaceholder){
+      const content = `-- CreditsHub (local)\nlocal CreditsHub = {}\nfunction CreditsHub:getInfo() return {owner = "${emailPlaceholder}"} end\nreturn CreditsHub\n`;
+      return content;
+    }
+
+    function downloadBlob(filename, content, mime='text/plain'){
+      const blob = new Blob([content], {type: mime});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    downloadSaveBtn.addEventListener('click', () => {
+      const lua = generateLua(saveCode);
+      downloadBlob('Save.lua', lua, 'text/plain');
+    });
+
+    downloadCreditsBtn.addEventListener('click', () => {
+      const credits = generateCreditsHub('alexis');
+      downloadBlob('CreditsHub.lua', credits, 'text/plain');
+    });
+  </script>
+</body>
+</html>
